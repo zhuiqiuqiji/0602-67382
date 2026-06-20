@@ -1,13 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import StartPage from '@/pages/StartPage.vue'
+import LobbyPage from '@/pages/LobbyPage.vue'
 import GamePage from '@/pages/GamePage.vue'
 import ResultPage from '@/pages/ResultPage.vue'
+import TrainingPage from '@/pages/TrainingPage.vue'
+import TournamentPage from '@/pages/TournamentPage.vue'
+import OnlinePage from '@/pages/OnlinePage.vue'
 
 const routes = [
   {
     path: '/',
     name: 'home',
-    component: StartPage,
+    component: LobbyPage,
   },
   {
     path: '/game',
@@ -18,6 +21,21 @@ const routes = [
     path: '/result',
     name: 'result',
     component: ResultPage,
+  },
+  {
+    path: '/training',
+    name: 'training',
+    component: TrainingPage,
+  },
+  {
+    path: '/tournament',
+    name: 'tournament',
+    component: TournamentPage,
+  },
+  {
+    path: '/online',
+    name: 'online',
+    component: OnlinePage,
   },
 ]
 
