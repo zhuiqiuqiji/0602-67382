@@ -201,9 +201,9 @@ const s = game.state
               {{ s.chewCount }}/4 咀嚼
             </div>
 
-            <div v-if="s.swallowCooldownRemaining > 0"
+            <div v-if="s.swallowCooldownMs > 0"
                  class="text-xs ml-2" style="color: #ff8888;">
-              ⏳ 冷却 {{ s.swallowCooldownRemaining }}s
+              ⏳ 冷却 {{ game.getSwallowCooldownDisplay() }}
             </div>
           </div>
         </div>

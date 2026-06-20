@@ -10,7 +10,7 @@ const state = reactive({
   mouthState: MouthState.EMPTY as MouthState,
   chewCount: 0,
   chewRequired: GAME_CONFIG.CHEW_PER_BITE,
-  swallowCooldownRemaining: 0,
+  swallowCooldownMs: 0,
   waterLevel: GAME_CONFIG.WATER_MAX as number,
   isChoking: false,
   chokingTimerRemaining: 0,
@@ -46,7 +46,7 @@ export function useGame() {
     (state.mouthState === MouthState.BITTEN ||
       state.mouthState === MouthState.CHEWING ||
       state.mouthState === MouthState.READY_TO_SWALLOW) &&
-    state.swallowCooldownRemaining <= 0 &&
+    state.swallowCooldownMs <= 0 &&
     !state.isChoking
 
   const canDrink = () =>
@@ -71,12 +71,38 @@ export function useGame() {
 
   const isTimeLow = () => state.timeRemaining <= 60
 
+  const getSwallowCooldownDisplay = () => {
+    if (state.swallowCooldownMs <= 0) return ''
+    const secs = state.swallowCooldownMs / 1000
+    return secs.toFixed(1) + 's'
+  }
+
   function addFloatingText(text: string, x: number, y: number) {
     const id = floatIdCounter++
     state.floatingTexts.push({ id, text, x, y })
     setTimeout(() => {
       state.floatingTexts = state.floatingTexts.filter(t => t.id !== id)
     }, 800)
+  }
+
+  function startSwallowCooldown() {
+    state.swallowCooldownMs = GAME_CONFIG.SWALLOW_COOLDOWN
+    if (swallowCooldownTimer) clearTimeout(swallowCooldownTimer)
+
+    const startTime = Date.now()
+    const duration = GAME_CONFIG.SWALLOW_COOLDOWN
+    const tickInterval = 100
+
+    const tick = () => {
+      const elapsed = Date.now() - startTime
+      state.swallowCooldownMs = Math.max(0, duration - elapsed)
+      if (state.swallowCooldownMs > 0) {
+        swallowCooldownTimer = setTimeout(tick, tickInterval)
+      } else {
+        swallowCooldownTimer = null
+      }
+    }
+    swallowCooldownTimer = setTimeout(tick, tickInterval)
   }
 
   function startGame() {
@@ -86,7 +112,7 @@ export function useGame() {
     state.phase = GamePhase.PLAYING
     state.mouthState = MouthState.EMPTY
     state.chewCount = 0
-    state.swallowCooldownRemaining = 0
+    state.swallowCooldownMs = 0
     state.waterLevel = GAME_CONFIG.WATER_MAX
     state.isChoking = false
     state.chokingTimerRemaining = 0
@@ -98,9 +124,6 @@ export function useGame() {
     gameTimer = setInterval(() => {
       if (state.phase === GamePhase.PLAYING) {
         state.timeRemaining -= 1
-        if (state.swallowCooldownRemaining > 0) {
-          state.swallowCooldownRemaining -= 1
-        }
         if (state.timeRemaining <= 0) {
           state.timeRemaining = 0
           endGame()
@@ -135,11 +158,6 @@ export function useGame() {
   function swallow() {
     if (!canSwallow()) return
 
-    if (state.chewCount < GAME_CONFIG.CHEW_PER_BITE) {
-      triggerChoking()
-      return
-    }
-
     state.mouthState = MouthState.SWALLOWING
     state.swallowAnim = true
 
@@ -148,20 +166,11 @@ export function useGame() {
       state.currentBites++
       state.mouthState = MouthState.EMPTY
       state.chewCount = 0
-      state.swallowCooldownRemaining = Math.ceil(GAME_CONFIG.SWALLOW_COOLDOWN / 1000)
+      startSwallowCooldown()
       state.comboCount++
       if (state.comboCount > state.maxCombo) {
         state.maxCombo = state.comboCount
       }
-
-      if (swallowCooldownTimer) clearTimeout(swallowCooldownTimer)
-      swallowCooldownTimer = null
-
-      setTimeout(() => {
-        if (state.swallowCooldownRemaining > 0) {
-          state.swallowCooldownRemaining = 0
-        }
-      }, GAME_CONFIG.SWALLOW_COOLDOWN)
 
       if (state.currentBites >= GAME_CONFIG.BITES_PER_HOTDOG) {
         state.hotDogsEaten++
@@ -182,7 +191,7 @@ export function useGame() {
         state.mouthState !== MouthState.CHEWING &&
         state.mouthState !== MouthState.READY_TO_SWALLOW) return
 
-    if (state.swallowCooldownRemaining > 0) return
+    if (state.swallowCooldownMs > 0) return
 
     if (state.chewCount < GAME_CONFIG.MIN_CHEW_TO_SWALLOW) {
       triggerChoking()
@@ -229,7 +238,12 @@ export function useGame() {
     drinkTimer = setTimeout(() => {
       state.drinkAnim = false
       state.mouthState = MouthState.EMPTY
-      state.swallowCooldownRemaining = 0
+      const reduced = state.swallowCooldownMs - GAME_CONFIG.WATER_SWALLOW_BOOST
+      state.swallowCooldownMs = Math.max(0, reduced)
+      if (state.swallowCooldownMs <= 0 && swallowCooldownTimer) {
+        clearTimeout(swallowCooldownTimer)
+        swallowCooldownTimer = null
+      }
       addFloatingText('💧 喝水!', 75, 50)
     }, GAME_CONFIG.WATER_DRINK_TIME)
   }
@@ -258,7 +272,7 @@ export function useGame() {
     state.phase = GamePhase.IDLE
     state.mouthState = MouthState.EMPTY
     state.chewCount = 0
-    state.swallowCooldownRemaining = 0
+    state.swallowCooldownMs = 0
     state.waterLevel = GAME_CONFIG.WATER_MAX
     state.isChoking = false
     state.chokingTimerRemaining = 0
@@ -279,6 +293,7 @@ export function useGame() {
     getRank: getRank2,
     getTimeDisplay,
     isTimeLow,
+    getSwallowCooldownDisplay,
     startGame,
     biteHotDog,
     chew,
